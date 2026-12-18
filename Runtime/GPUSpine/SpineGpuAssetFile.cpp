@@ -26,13 +26,22 @@ namespace
 
 std::string SpineGpuPathToUtf8(const std::filesystem::path& path)
 {
-    const std::u8string s = path.generic_u8string();
+    // C++17 libc++ (Android NDK r25c) returns std::string from generic_u8string(),
+    // C++20 returns std::u8string. Deduce instead of pinning the type.
+    const auto s = path.generic_u8string();
     return std::string(s.begin(), s.end());
 }
 
 std::filesystem::path SpineGpuPathFromUtf8(const std::string& utf8)
 {
+#if defined(_WIN32) && defined(__cpp_lib_char8_t)
+    // MSVC char path is ANSI; go through u8string so UTF-8 survives.
     return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
+#else
+    // POSIX path::value_type is char (native UTF-8); libc++'s C++17 <filesystem>
+    // has no u8string path constructor, so construct from std::string directly.
+    return std::filesystem::path(utf8);
+#endif
 }
 
 bool SpineGpuIsContainerPath(const std::filesystem::path& path)
